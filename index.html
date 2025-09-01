@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Grade 1–2 Math Worksheet Generator</title>
+  <!-- Tailwind CDN (for quick styling on GitHub Pages) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @page { size: A4; margin: 12mm; }
+    @media print {
+      body { background: white; }
+      .no-print { display: none !important; }
+      .page { box-shadow: none !important; }
+      .print\:shadow-none { box-shadow: none !important; }
+      .print\:block { display: block !important; }
+      .break-inside-avoid { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div id="root" class="min-h-screen"></div>
+
+  <!-- React 18 + ReactDOM from CDN (no build tools needed) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+  <script type="text/javascript">
+  // Inlined app using React via CDN — ready for GitHub Pages
+  const { useState, useMemo, useEffect } = React;
+
+  // Utilities
+  const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+  const choice = (arr) => arr[randInt(0, arr.length - 1)];
+  const shuffle = (arr) => arr.map(v => [Math.random(), v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const todayISO = () => new Date().toISOString().slice(0,10);
+
+  // Data: Strands/Subtopics
+  const STRANDS = {
+    "Grade 1": {
+      OA: { label: "Operations & Algebraic Thinking (OA)", subs: [
+        "Represent addition with objects/drawings/equations",
+        "Represent subtraction with objects/drawings/equations",
+        "Word problems within 20 (add/sub)",
+        "Commutative property of addition",
+        "Associative property of addition",
+        "Relate subtraction to addition (fact families)",
+        "Unknown addend (subtraction relation)",
+        "Fluency within 10",
+      ]},
+      NBT: { label: "Number & Operations in Base Ten (NBT)", subs: [
+        "Count to 120 (start anywhere)",
+        "Read & write numerals 0–120",
+        "Represent numbers (tally/base-ten)",
+        "Place value: tens & ones",
+        "Compare two-digit numbers",
+        "Add within 100 (models/strategies)",
+        "Subtract multiples of 10",
+        "10 more / 10 less",
+      ]},
+      MD: { label: "Measurement & Data (MD)", subs: [
+        "Order three objects by length",
+        "Indirect length comparisons",
+        "Measure with non-standard units",
+        "Time to the hour",
+        "Time to the half-hour",
+        "Collect & organize data (≤3 categories)",
+        "Picture/bar graphs (represent)",
+        "Interpret simple graphs",
+      ]},
+      G: { label: "Geometry (G)", subs: [
+        "Defining vs non-defining attributes",
+        "Build & draw shapes",
+        "Identify 2D shapes (tri, sq, rect, circ, hex)",
+        "Identify 3D shapes (cube, cone, cyl, sphere)",
+        "Compose 2D shapes",
+        "Compose 3D shapes",
+        "Partition into halves & fourths",
+        "Describe halves/fourths/quarters",
+      ]},
+    },
+    "Grade 2": {
+      OA: { label: "Operations & Algebraic Thinking (OA)", subs: [
+        "Word problems within 100",
+        "Drawings & equations for word problems",
+        "Fluency within 20 (mental)",
+        "Equal groups (foundation of ×)",
+        "Multiplication as repeated addition",
+        "Division as equal sharing/grouping",
+        "Arrays for × and ÷",
+        "Relate +/− to ×/÷",
+      ]},
+      NBT: { label: "Number & Operations in Base Ten (NBT)", subs: [
+        "Hundreds, tens, ones (3-digit)",
+        "Count within 1,000",
+        "Skip count by 2s, 5s, 10s, 100s",
+        "Compare three-digit numbers",
+        "Add four two-digit numbers",
+        "Add within 1,000 (regrouping)",
+        "Subtract within 1,000 (regrouping)",
+        "Mentally ±10 or ±100",
+        "Explain place-value strategies",
+      ]},
+      MD: { label: "Measurement & Data (MD)", subs: [
+        "Measure in inches/feet/cm/m",
+        "Choose measuring tool",
+        "Estimate then measure",
+        "Compare lengths directly",
+        "Length word problems (≤100)",
+        "Line plots (length data)",
+        "Time to nearest 5 minutes (a.m./p.m.)",
+        "Elapsed time (≤1 hour)",
+        "Money word problems",
+        "Count coins/bills up to $1",
+        "Picture/bar graphs & questions",
+      ]},
+      G: { label: "Geometry (G)", subs: [
+        "Identify 2D shapes (tri, quad, pent, hex, oct)",
+        "Identify 3D shapes (cube, rect prism, sphere, cone, cylinder, pyramid)",
+        "Recognize shapes by attributes",
+        "Partition rectangles into rows/cols (arrays)",
+        "Partition into equal shares (½, ⅓, ¼)",
+        "Fraction language (½, ⅓, ¼)",
+        "Fractions on a number line",
+      ]},
+      NF: { label: "Fractions (NF)", subs: [
+        "Partition into equal parts",
+        "Fractions as parts of a whole",
+        "Area models for fractions",
+        "Fractions on a number line",
+        "Compare like-denominator fractions",
+      ]},
+    },
+  };
+
+  // SVG helpers
+  const Svg = ({children, w=120, h=120, className=''}) => (
+    React.createElement('svg', {width:w, height:h, viewBox:`0 0 ${w} ${h}`, className:`mx-auto my-2 ${className}`}, children)
+  );
+
+  const Diagram = {
+    circle: () => Svg({children:[
+      React.createElement('circle', {cx:60, cy:60, r:45, fill:'none', stroke:'black', strokeWidth:4})
+    ]}),
+    square: () => Svg({children:[
+      React.createElement('rect', {x:20, y:20, width:80, height:80, fill:'none', stroke:'black', strokeWidth:4})
+    ]}),
+    rectangle: () => Svg({w:150,h:100,children:[
+      React.createElement('rect', {x:10, y:20, width:130, height:60, fill:'none', stroke:'black', strokeWidth:4})
+    ]}),
+    triangle: () => Svg({children:[
+      React.createElement('polygon', {points:'60,15 105,105 15,105', fill:'none', stroke:'black', strokeWidth:4})
+    ]}),
+    hexagon: () => Svg({children:[
+      React.createElement('polygon', {points:'60,10 105,35 105,85 60,110 15,85 15,35', fill:'none', stroke:'black', strokeWidth:4})
+    ]}),
+    halfCircle: () => Svg({children:[
+      React.createElement('circle', {cx:60, cy:60, r:45, fill:'none', stroke:'black', strokeWidth:4}),
+      React.createElement('line', {x1:60, y1:15, x2:60, y2:105, stroke:'black', strokeWidth:4})
+    ]}),
+    quarterSquare: () => Svg({children:[
+      React.createElement('rect', {x:20, y:20, width:80, height:80, fill:'none', stroke:'black', strokeWidth:4}),
+      React.createElement('line', {x1:60, y1:20, x2:60, y2:100, stroke:'black', strokeWidth:4}),
+      React.createElement('line', {x1:20, y1:60, x2:100, y2:60, stroke:'black', strokeWidth:4})
+    ]}),
+    thirdsRect: () => Svg({w:150,h:100,children:[
+      React.createElement('rect', {x:10, y:20, width:130, height:60, fill:'none', stroke:'black', strokeWidth:4}),
+      React.createElement('line', {x1:53, y1:20, x2:53, y2:80, stroke:'black', strokeWidth:4}),
+      React.createElement('line', {x1:96, y1:20, x2:96, y2:80, stroke:'black', strokeWidth:4})
+    ]}),
+    arrayGrid: (rows=3, cols=4) => {
+      const children = [];
+      for (let r=0;r<rows;r++) for (let c=0;c<cols;c++) {
+        children.push(React.createElement('circle', {key:`${r}-${c}`, cx:20+c*28, cy:20+r*28, r:8, stroke:'black', strokeWidth:3, fill:'none'}));
+      }
+      children.unshift(React.createElement('line', {key:'x', x1:0, y1:0, x2:0, y2:0, stroke:'none'}));
+      return Svg({w:cols*28+20, h:rows*28+20, children});
+    },
+    barGraph: (vals=[3,5,2], labels=['A','B','C']) => {
+      const maxV = Math.max.apply(null, vals.concat([1]));
+      const h=140, w=200, barW=40, gap=20, left=30, base=120;
+      const children = [
+        React.createElement('line', {key:'y', x1:left, y1:20, x2:left, y2:base, stroke:'black', strokeWidth:3}),
+        React.createElement('line', {key:'x', x1:left, y1:base, x2:w-10, y2:base, stroke:'black', strokeWidth:3}),
+      ];
+      vals.forEach((v,i)=>{
+        const x = left + gap + i*(barW+gap);
+        const hBar = (v/maxV)*90;
+        children.push(React.createElement('rect', {key:`b${i}`, x:x, y:base-hBar, width:barW, height:hBar, fill:'none', stroke:'black', strokeWidth:3}));
+        children.push(React.createElement('text', {key:`l${i}`, x:x+barW/2, y:base+14, textAnchor:'middle', fontSize:12}, labels[i]));
+        children.push(React.createElement('text', {key:`v${i}`, x:x+barW/2, y:base-hBar-6, textAnchor:'middle', fontSize:12}, String(v)));
+      });
+      return Svg({w, h, children});
+    },
+    clock: (hour=3, minute=0) => {
+      const angH = ((hour % 12) + minute/60) * 30;
+      const angM = minute * 6;
+      const px = (ang, r) => [60 + r*Math.sin((Math.PI/180)*ang), 60 - r*Math.cos((Math.PI/180)*ang)];
+      const [hx,hy] = px(angH, 30);
+      const [mx,my] = px(angM, 45);
+      const children = [
+        React.createElement('circle', {key:'c', cx:60, cy:60, r:50, fill:'none', stroke:'black', strokeWidth:4}),
+      ];
+      for (let i=0;i<12;i++){ const [tx,ty]=px(i*30,44); children.push(React.createElement('circle',{key:`t${i}`,cx:tx,cy:ty,r:2})); }
+      children.push(React.createElement('line', {key:'h', x1:60, y1:60, x2:hx, y2:hy, stroke:'black', strokeWidth:4}));
+      children.push(React.createElement('line', {key:'m', x1:60, y1:60, x2:mx, y2:my, stroke:'black', strokeWidth:3}));
+      return Svg({children});
+    },
+  };
+
+  // Lines workspace
+  const Lines = ({ rows=3 }) => React.createElement('div', {className:'my-2'},
+    Array.from({length:rows}).map((_,i)=>React.createElement('div', {key:i, className:'border-b border-black h-6'}))
+  );
+
+  // Generators — (Most mirrors from your requirements)
+  const G1_OA = {
+    addObjects: () => { const a=randInt(1,9), b=randInt(1,9); return { prompt:`Use the pictures to add: ${a} + ${b} = ____`, diagram: React.createElement('div',{className:'flex gap-6 items-center'}, Diagram.arrayGrid(1,a), React.createElement('span',{className:'text-xl font-bold'},'+'), Diagram.arrayGrid(1,b)), workspace: Lines({rows:2}) }; },
+    subObjects: () => { const a=randInt(5,10), b=randInt(1,a-1); return { prompt:`Cross out to subtract: ${a} − ${b} = ____`, diagram: Diagram.arrayGrid(2, Math.ceil(a/2)), workspace: Lines({rows:2}) }; },
+    word20: () => { const x=randInt(3,10), y=randInt(3,10); const sumFirst=Math.random()<0.5; const story = sumFirst?`Liam has ${x} stickers. He gets ${y} more. How many now?`:`Mia has ${x+y} cubes. She gives away ${y}. How many left?`; return { prompt:story, workspace: Lines({rows:3}) }; },
+    commutative: () => { const a=randInt(1,9), b=randInt(1,9); return { prompt:`Add in any order: ${a} + ${b} = ____ and ${b} + ${a} = ____`, workspace: Lines({rows:2}) }; },
+    associative: () => { const a=randInt(1,5), b=randInt(1,5), c=randInt(1,5); return { prompt:`Group to make 10: (${a} + ${b}) + ${c} = ____  and  ${a} + (${b} + ${c}) = ____`, workspace: Lines({rows:2}) }; },
+    factFamilies: () => { const a=randInt(1,9), b=randInt(1,9), s=a+b; return { prompt:`Write a fact family for ${a}, ${b}, and ${s}.`, workspace: Lines({rows:4}) }; },
+    unknownAddend: () => { const b=randInt(1,9), s=randInt(b+1,10+b); return { prompt:`Find the unknown addend: ___ + ${b} = ${s}`, workspace: Lines({rows:2}) }; },
+    fluency10: () => { const a=randInt(0,10), b=randInt(0,10); const plus=Math.random()<0.5; return { prompt:`Solve: ${a} ${plus?'+':'−'} ${b} = ____ (within 10)`, workspace: Lines({rows:1}) }; },
+  };
+
+  const G1_NBT = {
+    count120: () => ({ prompt:`Count on by 1s from ${randInt(1,110)} for 10 steps.`, workspace: Lines({rows:2}) }),
+    readWrite: () => ({ prompt:`Write the numerals: seventy, eighty-three, one hundred ten.`, workspace: Lines({rows:3}) }),
+    represent: () => { const n=randInt(10,99); return { prompt:`Show ${n} using tallies or tens/ones blocks.`, diagram: React.createElement('div',{className:'flex gap-6'}, Diagram.arrayGrid(2,5), Diagram.rectangle()), workspace: Lines({rows:3}) }; },
+    placeValue: () => { const tens=randInt(1,9),ones=randInt(0,9); return { prompt:`How many tens? How many ones? Number = ${tens*10+ones}`, workspace: Lines({rows:2}) }; },
+    compare: () => { const a=randInt(10,99), b=randInt(10,99); return { prompt:`Circle the sign: ${a}  ( >  <  = )  ${b}`, workspace: Lines({rows:1}) }; },
+    add100models: () => { const a=randInt(10,60), b=randInt(10,40); return { prompt:`Add using a drawing/strategy: ${a} + ${b} = ____`, workspace: Lines({rows:3}) }; },
+    subtractTens: () => { const a=randInt(20,90), k=[10,20,30,40,50][randInt(0,4)]; return { prompt:`Subtract tens: ${a} − ${k} = ____`, workspace: Lines({rows:2}) }; },
+    tenMoreLess: () => { const n=randInt(10,99); return { prompt:`10 more than ${n} = ____ , 10 less than ${n} = ____`, workspace: Lines({rows:2}) }; },
+  };
+
+  const G1_MD = {
+    orderLength: () => ({ prompt:"Order the 3 pencils from shortest to longest.", diagram: Diagram.arrayGrid(1,3), workspace: Lines({rows:2}) }),
+    indirectCompare: () => ({ prompt:"Compare lengths of A and B using string C.", diagram: Diagram.rectangle(), workspace: Lines({rows:2}) }),
+    nonStandardMeasure: () => ({ prompt:"Measure your book using paper clips. How many clips long?", workspace: Lines({rows:2}) }),
+    timeHour: () => { const h=randInt(1,12); return { prompt:'What time is shown?', diagram: Diagram.clock(h,0), workspace: Lines({rows:1}) }; },
+    timeHalfHour: () => { const h=randInt(1,12); return { prompt:'What time is shown?', diagram: Diagram.clock(h,30), workspace: Lines({rows:1}) }; },
+    collectData: () => ({ prompt:"Survey 5 friends: favorite fruit (apple/banana/grape). Record tallies.", workspace: Lines({rows:4}) }),
+    representGraphs: () => { const vals=[randInt(1,5), randInt(1,5), randInt(1,5)]; return { prompt:"Make a bar graph for the data.", diagram: Diagram.barGraph(vals,['A','B','C']), workspace: Lines({rows:3}) }; },
+    interpretGraphs: () => { const vals=[3,5,2]; return { prompt:"Which is most? How many more than the least?", diagram: Diagram.barGraph(vals,['Cat','Dog','Fish']), workspace: Lines({rows:2}) }; },
+  };
+
+  const G1_G = {
+    defining:   () => ({ prompt:"Circle defining attributes of a rectangle (sides, corners). Cross out color/size.", diagram: Diagram.rectangle(), workspace: Lines({rows:2}) }),
+    buildDraw:  () => ({ prompt:"Draw a triangle and a square.", diagram: React.createElement('div',{className:'flex gap-6'}, Diagram.triangle(), Diagram.square()), workspace: Lines({rows:3}) }),
+    identify2D: () => ({ prompt:"Name each shape.", diagram: React.createElement('div',{className:'grid grid-cols-5 gap-4'}, Diagram.triangle(), Diagram.square(), Diagram.rectangle(), Diagram.circle(), Diagram.hexagon()), workspace: Lines({rows:3}) }),
+    identify3D: () => ({ prompt:"Circle the 3D shapes: cube, cone, cylinder, sphere.", diagram: React.createElement('div',{className:'flex flex-wrap gap-4'}, Diagram.square(), Diagram.circle(), Diagram.hexagon()), workspace: Lines({rows:2}) }),
+    compose2D:  () => ({ prompt:"Use two shapes to make a new shape (like a house). Draw it.", workspace: Lines({rows:4}) }),
+    compose3D:  () => ({ prompt:"Use blocks to build a tower. Sketch your tower.", workspace: Lines({rows:4}) }),
+    halvesFourths: () => ({ prompt:"Partition: show halves and fourths.", diagram: React.createElement('div',{className:'flex gap-6'}, Diagram.halfCircle(), Diagram.quarterSquare()), workspace: Lines({rows:3}) }),
+    describeParts: () => ({ prompt:"Shade one half. Shade one fourth.", diagram: React.createElement('div',{className:'flex gap-6'}, Diagram.halfCircle(), Diagram.quarterSquare()), workspace: Lines({rows:2}) }),
+  };
+
+  const G2_OA = {
+    word100:     () => ({ prompt:"Solve the word problem (within 100). Show your equation.", workspace: Lines({rows:3}) }),
+    drawingsEq:  () => ({ prompt:"Draw a picture and write an equation: A has 36 marbles, gets 25 more. How many now?", workspace: Lines({rows:4}) }),
+    fluency20:   () => { const a=randInt(0,20), b=randInt(0,20); const plus=Math.random()<0.5; return { prompt:`Solve (mental): ${a} ${plus?'+':'−'} ${b} = ____`, workspace: Lines({rows:1}) }; },
+    equalGroups: () => { const g=randInt(2,5), s=randInt(2,5); return { prompt:`Draw ${g} equal groups of ${s}. How many in all?`, diagram: Diagram.arrayGrid(g,s), workspace: Lines({rows:2}) }; },
+    repeatedAdd: () => { const s=randInt(2,5), t=randInt(2,5); return { prompt:`Write repeated addition: ${s} + ${s} + … (${t} times) = ____`, workspace: Lines({rows:2}) }; },
+    divisionShare:() => { const total=choice([12,15,18,20]); const groups=choice([2,3,4,5]); return { prompt:`Share ${total} equally into ${groups} groups. How many in each?`, diagram: Diagram.arrayGrid(groups, Math.max(3, Math.ceil(total/groups))), workspace: Lines({rows:2}) }; },
+    arrays:       () => { const r=randInt(2,5), c=randInt(2,5); return { prompt:`Write the equation for the array (${r} rows, ${c} cols).`, diagram: Diagram.arrayGrid(r,c), workspace: Lines({rows:2}) }; },
+    relateOps:    () => ({ prompt:"Use +/− to check a ×/÷ fact of your choice.", workspace: Lines({rows:3}) }),
+  };
+
+  const G2_NBT = {
+    hto:          () => { const h=randInt(1,9), t=randInt(0,9), o=randInt(0,9); const n=h*100+t*10+o; return { prompt:`How many hundreds, tens, ones in ${n}?`, workspace: Lines({rows:2}) }; },
+    count1000:    () => ({ prompt:"Count by 10s from 240→340, then by 100s to 640.", workspace: Lines({rows:2}) }),
+    skipCount:    () => ({ prompt:"Skip count by 5s from 35 to 85.", workspace: Lines({rows:2}) }),
+    compare3d:    () => { const a=randInt(100,999), b=randInt(100,999); return { prompt:`Circle the sign: ${a} ( >  <  = ) ${b}`, workspace: Lines({rows:1}) }; },
+    addFour2d:    () => { const ns=[randInt(10,99),randInt(10,99),randInt(10,99),randInt(10,99)]; return { prompt:`Add: ${ns.join(' + ')} = ____`, workspace: Lines({rows:3}) }; },
+    add1000:      () => { const a=randInt(100,899), b=randInt(50,400); return { prompt:`Add with regrouping: ${a} + ${b} = ____`, workspace: Lines({rows:3}) }; },
+    sub1000:      () => { const a=randInt(400,999), b=randInt(100,399); return { prompt:`Subtract with regrouping: ${a} − ${b} = ____`, workspace: Lines({rows:3}) }; },
+    mental10_100: () => { const n=randInt(100,999); return { prompt:`Find: ${n}+10, ${n}-10, ${n}+100, ${n}-100`, workspace: Lines({rows:2}) }; },
+    explainPV:    () => ({ prompt:"Explain how place value helps you add 398 + 203.", workspace: Lines({rows:3}) }),
+  };
+
+  const G2_MD = {
+    measureStd:       () => ({ prompt:"Measure your desk in centimeters and meters (estimate then measure).", workspace: Lines({rows:3}) }),
+    chooseTool:       () => ({ prompt:"Circle the best tool to measure a classroom: ruler, yardstick, tape, meter stick.", workspace: Lines({rows:2}) }),
+    estimateThenMeasure: () => ({ prompt:"Estimate the length of a book in inches, then measure and record.", workspace: Lines({rows:3}) }),
+    compareDirect:    () => ({ prompt:"Which is longer: string A or string B?", diagram: Diagram.rectangle(), workspace: Lines({rows:2}) }),
+    wordLen:          () => { const a=randInt(10,60), b=randInt(10,60); return { prompt:`A ribbon is ${a} cm. Another is ${b} cm. How much longer is the longer one?`, workspace: Lines({rows:3}) }; },
+    linePlot:         () => ({ prompt:"Make a line plot of class pencil lengths (inches).", workspace: Lines({rows:4}) }),
+    timeNearest5:     () => { const h=randInt(1,12), m=[0,5,10,15,20,25,30,35,40,45,50,55][randInt(0,11)]; return { prompt:"What time is shown (a.m./p.m.)?", diagram: Diagram.clock(h,m), workspace: Lines({rows:1}) }; },
+    elapsed:          () => ({ prompt:"Start 2:15 p.m. End 2:45 p.m. How many minutes passed?", workspace: Lines({rows:2}) }),
+    moneyWP:          () => ({ prompt:"You have 2 quarters, 3 dimes, 1 nickel, 4 pennies. How much money is that?", workspace: Lines({rows:3}) }),
+    countMoney:       () => ({ prompt:"Count coins to $1.00 using skip counting.", workspace: Lines({rows:2}) }),
+    graphs:           () => ({ prompt:"Draw a bar graph of class pets and answer 2 questions.", diagram: Diagram.barGraph([2,4,5],["Cat","Dog","Fish"]), workspace: Lines({rows:3}) }),
+  };
+
+  const G2_G = {
+    identify2D:     () => ({ prompt:"Name each polygon (triangle, quadrilateral, pentagon, hexagon, octagon).", diagram: React.createElement('div',{className:'grid grid-cols-5 gap-4'}, Diagram.triangle(), Diagram.square(), Diagram.hexagon(), Diagram.hexagon(), Diagram.hexagon()), workspace: Lines({rows:3}) }),
+    identify3D:     () => ({ prompt:"Identify the 3D shapes listed.", workspace: Lines({rows:3}) }),
+    byAttributes:   () => ({ prompt:"Find a shape with 4 equal sides and 4 right angles.", diagram: Diagram.square(), workspace: Lines({rows:2}) }),
+    rowsCols:       () => ({ prompt:`Partition a rectangle into 3 rows and 4 columns. How many small rectangles?`, diagram: Diagram.thirdsRect(), workspace: Lines({rows:2}) }),
+    equalShares:    () => ({ prompt:"Partition shapes into halves/thirds/fourths and label each part.", diagram: React.createElement('div',{className:'flex gap-6'}, Diagram.halfCircle(), Diagram.thirdsRect(), Diagram.quarterSquare()), workspace: Lines({rows:3}) }),
+    fractionLanguage:() => ({ prompt:"Shade 1/2, 1/3, and 1/4 of the shapes.", diagram: React.createElement('div',{className:'flex gap-6'}, Diagram.halfCircle(), Diagram.thirdsRect(), Diagram.quarterSquare()), workspace: Lines({rows:2}) }),
+    numberLine:     () => ({ prompt:"Mark 0, 1, and show 1/2 and 1/4 on a number line.", workspace: Lines({rows:3}) }),
+  };
+
+  const G2_NF = {
+    partition:       () => ({ prompt:"Partition the shape into equal parts.", diagram: Diagram.quarterSquare(), workspace: Lines({rows:2}) }),
+    partsOfWhole:    () => ({ prompt:"Color one third of the rectangle.", diagram: Diagram.thirdsRect(), workspace: Lines({rows:2}) }),
+    areaModels:      () => ({ prompt:"Show 3/4 using an area model.", diagram: Diagram.quarterSquare(), workspace: Lines({rows:3}) }),
+    numberLine:      () => ({ prompt:"Show 1/2 and 3/4 on a number line from 0 to 1.", workspace: Lines({rows:3}) }),
+    compareLikeDen:  () => ({ prompt:"Circle the larger: 1/2 or 1/4?  2/3 or 2/6?", workspace: Lines({rows:2}) }),
+  };
+
+  const GENERATORS = {
+    "Grade 1": { OA:[G1_OA.addObjects,G1_OA.subObjects,G1_OA.word20,G1_OA.commutative,G1_OA.associative,G1_OA.factFamilies,G1_OA.unknownAddend,G1_OA.fluency10], NBT:[G1_NBT.count120,G1_NBT.readWrite,G1_NBT.represent,G1_NBT.placeValue,G1_NBT.compare,G1_NBT.add100models,G1_NBT.subtractTens,G1_NBT.tenMoreLess], MD:[G1_MD.orderLength,G1_MD.indirectCompare,G1_MD.nonStandardMeasure,G1_MD.timeHour,G1_MD.timeHalfHour,G1_MD.collectData,G1_MD.representGraphs,G1_MD.interpretGraphs], G:[G1_G.defining,G1_G.buildDraw,G1_G.identify2D,G1_G.identify3D,G1_G.compose2D,G1_G.compose3D,G1_G.halvesFourths,G1_G.describeParts] },
+    "Grade 2": { OA:[G2_OA.word100,G2_OA.drawingsEq,G2_OA.fluency20,G2_OA.equalGroups,G2_OA.repeatedAdd,G2_OA.divisionShare,G2_OA.arrays,G2_OA.relateOps], NBT:[G2_NBT.hto,G2_NBT.count1000,G2_NBT.skipCount,G2_NBT.compare3d,G2_NBT.addFour2d,G2_NBT.add1000,G2_NBT.sub1000,G2_NBT.mental10_100,G2_NBT.explainPV], MD:[G2_MD.measureStd,G2_MD.chooseTool,G2_MD.estimateThenMeasure,G2_MD.compareDirect,G2_MD.wordLen,G2_MD.linePlot,G2_MD.timeNearest5,G2_MD.elapsed,G2_MD.moneyWP,G2_MD.countMoney,G2_MD.graphs], G:[G2_G.identify2D,G2_G.identify3D,G2_G.byAttributes,G2_G.rowsCols,G2_G.equalShares,G2_G.fractionLanguage,G2_G.numberLine], NF:[G2_NF.partition,G2_NF.partsOfWhole,G2_NF.areaModels,G2_NF.numberLine,G2_NF.compareLikeDen] },
+  };
+
+  function App(){
+    const [grade,setGrade] = useState('Grade 1');
+    const [strand,setStrand] = useState('OA');
+    const [subtopic,setSubtopic] = useState(STRANDS['Grade 1'].OA.subs[0]);
+    const [sheetType,setSheetType] = useState('Practice Questions');
+    const [schoolName,setSchoolName] = useState('Dream Center Academy Christian School');
+    const [showBlankSchoolLine,setShowBlankSchoolLine] = useState(false);
+    const [studentName,setStudentName] = useState('');
+    const [date,setDate] = useState(todayISO());
+    const [count,setCount] = useState(10);
+    const [includeExample,setIncludeExample] = useState(true);
+
+    const strandObj = STRANDS[grade][strand];
+    const allSubtopics = strandObj.subs;
+
+    useEffect(()=>{ if(!allSubtopics.includes(subtopic)) setSubtopic(allSubtopics[0]); },[grade,strand]);
+
+    const questions = useMemo(()=>{
+      const gens = GENERATORS[grade][strand];
+      const picks = []; const pool = shuffle(gens);
+      while(picks.length < count){ picks.push(pool[picks.length % pool.length]()); }
+      return picks;
+    },[grade,strand,count]);
+
+    const isExam = /exam/i.test(sheetType);
+
+    return React.createElement('div',{className:'p-4 md:p-8 max-w-5xl mx-auto'},[
+      // Controls
+      React.createElement('div',{key:'controls', className:'mb-6 bg-white rounded-2xl shadow-xl p-4 grid md:grid-cols-2 gap-4 no-print'},[
+        // Grade
+        fieldSelect('Grade', grade, v=>setGrade(v), ['Grade 1','Grade 2']),
+        // Strand
+        fieldSelect('Strand', strand, v=>setStrand(v), Object.keys(STRANDS[grade]).map(k=>({label:STRANDS[grade][k].label, value:k}))),
+        // Subtopic
+        React.createElement('div',{key:'sub'},[
+          label('Subtopic (appears in header only)'),
+          select(subtopic, v=>setSubtopic(v), allSubtopics)
+        ]),
+        // Type
+        fieldSelect('Worksheet Type', sheetType, v=>setSheetType(v), ['Practice Questions','Homework','Assessment','Quiz','Test','Exam']),
+        // Count
+        React.createElement('div',{key:'count'},[
+          label('# of Questions'),
+          React.createElement('input',{type:'number', min:4, max:30, value:count, onChange:e=>setCount(parseInt(e.target.value||'0')), className:'mt-1 w-full border rounded-md px-3 py-2'})
+        ]),
+        // School
+        React.createElement('div',{key:'school'},[
+          label('School Name'),
+          React.createElement('input',{value:schoolName, disabled:showBlankSchoolLine, onChange:e=>setSchoolName(e.target.value), className:'mt-1 w-full border rounded-md px-3 py-2'}),
+          React.createElement('label',{className:'mt-2 flex items-center gap-2 text-sm'},[
+            React.createElement('input',{type:'checkbox', checked:showBlankSchoolLine, onChange:e=>setShowBlankSchoolLine(e.target.checked)}),
+            'Use a blank line instead'
+          ])
+        ]),
+        // Example toggle
+        React.createElement('label',{key:'ex', className:'flex items-center gap-2 text-sm'},[
+          React.createElement('input',{type:'checkbox', checked:includeExample, onChange:e=>setIncludeExample(e.target.checked)}),
+          'Include worked example (optional panel)'
+        ]),
+        // Buttons
+        React.createElement('div',{key:'btns', className:'md:col-span-2 flex flex-wrap gap-2 pt-2'},[
+          button('Print / Save PDF', ()=>window.print()),
+          button('Reset name/date', ()=>{ setStudentName(''); setDate(todayISO()); })
+        ])
+      ]),
+
+      // Printable sheet
+      React.createElement('div',{key:'sheet', className:'bg-white p-6 rounded-2xl shadow-xl print:shadow-none'},[
+        // Header
+        React.createElement('div',{className:'grid grid-cols-1 md:grid-cols-3 gap-4 items-center'},[
+          React.createElement('div',{key:'left'},[
+            React.createElement('div',{className:'text-xl font-bold', style:{color:'#1d4ed8'}}, showBlankSchoolLine ? React.createElement('div',{className:'border-b-2 border-black h-8'}) : schoolName),
+            React.createElement('div',{className:'text-xs italic'},'(edit or switch to blank line)')
+          ]),
+          React.createElement('div',{key:'mid', className:'text-center'},[
+            React.createElement('div',{className:'text-lg font-semibold', style:{color:'#15803d'}}, sheetType),
+            React.createElement('div',{className:`mt-1 ${!isExam ? 'font-bold' : ''}`}, subtopic),
+            React.createElement('div',{className:'text-sm opacity-70'}, `${grade} • ${STRANDS[grade][strand].label}`)
+          ]),
+          React.createElement('div',{key:'right', className:'flex flex-col gap-2'},[
+            row('Name:', studentName, v=>setStudentName(v)),
+            row('Date:', date, v=>setDate(v))
+          ])
+        ]),
+        // Separator
+        React.createElement('div',{className:'mt-4 border-b-4 border-black'}),
+
+        // Worked example
+        includeExample ? React.createElement('div',{className:'mt-4 p-3 border-2 border-dashed rounded-xl'},[
+          React.createElement('div',{className:'font-semibold'}, 'Worked Example (optional)'),
+          React.createElement('div',{className:'mt-2 text-sm'}, (
+            strand === 'G' ? [
+              React.createElement('div',{key:'t1'}, 'Example: Shade ', React.createElement('b',null,'1/2'),' of the circle. Half means two equal parts; color one part.'),
+              Diagram.halfCircle()
+            ] : grade === 'Grade 1' ? React.createElement('div',null,'Example: 8 + 3 = 11. Draw 8 dots and 3 dots, count all to get 11.') : React.createElement('div',null,'Example: 36 + 25 = 61. Add tens (30 + 20 = 50) and ones (6 + 5 = 11). 50 + 11 = 61.')
+          ))
+        ]) : null,
+
+        // Questions
+        React.createElement('ol',{className:'mt-6 space-y-6'}, questions.map((q,idx)=>
+          React.createElement('li',{key:idx, className:'break-inside-avoid'},[
+            React.createElement('div',{className:'text-base md:text-lg font-medium'}, q.prompt),
+            q.diagram ? React.createElement('div',{className:'mt-2'}, q.diagram) : null,
+            React.createElement('div',{className:'mt-2'}, q.workspace || Lines({rows:2}))
+          ])
+        ))
+      ])
+    ]);
+  }
+
+  // UI helpers (vanilla)
+  function label(txt){ return React.createElement('div',{className:'text-sm font-medium'}, txt); }
+  function button(txt,onClick){ return React.createElement('button',{onClick, className:'px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white'}, txt); }
+  function select(value,onChange,items){
+    const opts = items.map(it=> typeof it==='string' ? {label:it,value:it} : it);
+    return React.createElement('select',{value, onChange:e=>onChange(e.target.value), className:'mt-1 w-full border rounded-md px-3 py-2'}, opts.map(o=>React.createElement('option',{key:o.value, value:o.value}, o.label)));
+  }
+  function fieldSelect(lbl, value, onChange, items){ return React.createElement('div',null,[label(lbl), select(value,onChange,items)]); }
+  function row(lbl, val, set){
+    return React.createElement('div',{className:'flex items-center gap-2'},[
+      React.createElement('span',{className:'w-16'}, lbl),
+      React.createElement('div',{className:'flex-1 border-b-2 border-black min-h-[1.75rem] px-2'}, val),
+      React.createElement('input',{value:val, onChange:e=>set(e.target.value), className:'hidden'})
+    ]);
+  }
+
+  const root = ReactDOM.createRoot(document.getElementById('root'));
+  root.render(React.createElement(App));
+  </script>
+</body>
+</html>
